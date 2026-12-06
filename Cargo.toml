@@ -5,10 +5,15 @@ resolver = "2"
 exclude = ["tests"]
 
 [workspace.dependencies]
-# Pinned to the Holochain 0.7.0 release line.
-# Verified from crates/hdk/Cargo.toml and crates/hdi/Cargo.toml at tag holochain-0.7.0.
-hdi = "=0.8.1"
-hdk = { version = "=0.7.1", features = ["properties"] }
+# The zomes are built with hdk 0.7.1 and hdi 0.8.1, and Cargo.lock holds them
+# there: that, not this line, is what keeps the wasm (and so every circle's DNA)
+# the same. The range is wide only so that the tests can run on a newer
+# Holochain 0.7 conductor, whose own crates need hdk 0.7.2 (Hearth 0.4.1,
+# December 2026; hdk 0.7.2 and hdi 0.8.2 changed nothing but their versions).
+# Never `cargo update` hdk or hdi here without meaning to: it moves the DNA, and
+# CI's frozen-zome check will say so.
+hdi = ">=0.8.1, <0.9"
+hdk = { version = ">=0.7.1, <0.8", features = ["properties"] }
 # Clone modifiers arrive as YAML, which is why the founder is a base64 string.
 yaml_serde = "0.10"
 serde = { version = "1", features = ["derive"] }
