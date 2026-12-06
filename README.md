@@ -305,9 +305,10 @@ has looked, and that is the review this project most needs.
 | `tests/tests/adversarial.rs` | 107 tests, most written as attacks, run on every push |
 | `docs/` | everything below |
 
-**Built with Holochain 0.7.1** (hdk 0.7.1, hdi 0.8.1) since Hearth 0.4.0, read
-from the source at the release tag rather than from documentation, which lags
-badly.
+**Runs on Holochain 0.7.2** since Hearth 0.4.1. The rules and functions are
+built with hdk 0.7.1 and hdi 0.8.1 (since 0.4.0), which 0.7.2 runs unchanged.
+Read from the source at the release tag rather than from documentation, which
+lags badly.
 
 ---
 

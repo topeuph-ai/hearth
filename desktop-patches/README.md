@@ -159,3 +159,23 @@ still there. Delete it, run `fetch:binaries`, and check with
 `resources/bins/` by hand as `holochain-v0.7.1-uk.topeuph.exe`. Do not run
 `fetch:binaries` there: it would fetch stock Holochain.
 
+
+### 06 — Holochain 0.7.2 (from Hearth 0.4.1, with 04 and 05)
+
+Moves the desktop app to the Holochain 0.7.2 program and the app to 0.4.1.
+Nothing else: the zomes are the 0.4.0 ones, unchanged, because 0.7.2 runs code
+built with hdk 0.7.1. Checksums are GitHub's for the `holochain-0.7.2` release
+assets, Holochain and lair both.
+
+```bash
+git apply -p0 /path/to/hearth/desktop-patches/06-holochain-0.7.2.patch
+npx yarn@1 fetch:binaries
+```
+
+Delete the old `holochain-v0.7.1-…exe` from `resources/bins/` first, or
+`build:win` packs it beside the new one.
+
+**The LAN build** moves to Lightningrod Labs' `holochain-0.7.1-mdns.13`
+(Windows checksum `614c3059…`), which carries the 0.7.2 fixes and the same
+`rustls` 0.23.46, and takes the 0.7.2 lair. Its config keeps
+`holochainVersion: '0.7.1'`, because that names the file in `resources/bins/`.

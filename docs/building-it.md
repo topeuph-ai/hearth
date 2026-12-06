@@ -12,16 +12,19 @@ that nobody rediscovers them.
 
 ## Versions
 
-Read from `crates/hdk/Cargo.toml` and `crates/hdi/Cargo.toml` at tag
-`holochain-0.7.1` — not from documentation, which is out of date. Hearth moved
-from 0.7.0 to 0.7.1 in release 0.4.0 (October 2026); why it had to is in
-[holochain-roadmap.md](holochain-roadmap.md).
+Read from `crates/hdk/Cargo.toml` and `crates/hdi/Cargo.toml` at the release
+tag — not from documentation, which is out of date. Hearth moved from 0.7.0 to
+0.7.1 in release 0.4.0 (October 2026), which needed a rebuild; why is in
+[holochain-roadmap.md](holochain-roadmap.md). Release 0.4.1 (December 2026)
+runs on the 0.7.2 program with the same zomes: hdk 0.7.2 and hdi 0.8.2 changed
+nothing but their version numbers, and rebuilding with them would only move
+the DNA.
 
 | | |
 |---|---|
-| Holochain | **0.7.1** (released 14 October 2026) |
-| hdk | **0.7.1** |
-| hdi | **0.8.1** |
+| Holochain (the program, and the tests) | **0.7.2** (released 3 December 2026) |
+| hdk, for the zomes | **0.7.1**, held by `Cargo.lock` |
+| hdi, for the zomes | **0.8.1**, held by `Cargo.lock` |
 | holochain_serialized_bytes | **=0.0.57** |
 
 `rust-toolchain.toml` pins the Rust compiler to **1.98.0**, and that pin is
@@ -31,19 +34,19 @@ load-bearing. See [Different builds are different networks](#different-builds-ar
 
 ## Getting the binaries
 
-No nix needed. They come straight from the Holochain 0.7.1 GitHub release
+No nix needed. They come straight from the Holochain 0.7.2 GitHub release
 (the `holochain/binaries` repo publishes them per platform, MPL-2.0):
 
 ```bash
 for a in hc holochain lair-keystore kitsune2-bootstrap-srv; do
-  gh release download holochain-0.7.1 --repo holochain/holochain \
+  gh release download holochain-0.7.2 --repo holochain/holochain \
      --pattern "${a}-x86_64-pc-windows-msvc.exe" -O "bin/${a}.exe"
 done
 ```
 
-`bin/` is gitignored. Verified versions (16 October 2026): hc 0.7.1,
-holochain 0.7.1, lair-keystore 0.7.1, and the bootstrap server from the same
-release.
+`bin/` is gitignored. Verified versions (6 December 2026): hc 0.7.2,
+holochain 0.7.2, lair-keystore 0.7.1 as shipped in the 0.7.2 release, and the
+bootstrap server from the same release.
 
 ---
 
