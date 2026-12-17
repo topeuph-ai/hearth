@@ -13,7 +13,7 @@
 use std::collections::HashMap;
 
 use holochain::prelude::{AppBundleSource, InstallAppPayload};
-use tauri::{AppHandle, Listener};
+use tauri::{AppHandle, Listener, Manager};
 use tauri_plugin_holochain::{
     vec_to_locked, HolochainExt, HolochainPluginConfig, NetworkConfig, WindowOptions,
     EVENT_SETUP_FAILED,
@@ -49,9 +49,6 @@ const HAPP_BUNDLE_BYTES: &[u8] = include_bytes!("../../hearth/aboutme.happ");
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let paths = tauri_plugin_holochain::app_paths("Hearth", env!("CARGO_PKG_AUTHORS"))
-        .expect("Could not set up the app's data directory");
-
     tauri::Builder::default()
         .plugin(
             tauri_plugin_log::Builder::default()
@@ -59,15 +56,23 @@ pub fn run() {
                 .level_for("hearth_phone_lib", log::LevelFilter::Info)
                 .build(),
         )
-        .plugin(tauri_plugin_holochain::init(
-            // No keystore password yet, as on the desktop's first run.
-            vec_to_locked(vec![]),
-            HolochainPluginConfig::new(paths.holochain_dir.clone(), network_config()),
-        ))
         .setup(|app| {
             app.handle().listen(EVENT_SETUP_FAILED, |event| {
                 log::error!("Holochain did not start: {}", event.payload());
             });
+
+            // Where Holochain keeps its data: the app's own folder on the
+            // phone. This has to be asked of the running app, so Holochain is
+            // started here rather than before it. (The first build asked a
+            // desktop-only helper instead, which answers "not supported" on a
+            // phone, and the app closed the moment it opened.)
+            let holochain_dir = app.path().app_data_dir()?.join("holochain");
+            app.handle().plugin(tauri_plugin_holochain::init(
+                // No keystore password yet, as on the desktop's first run.
+                vec_to_locked(vec![]),
+                HolochainPluginConfig::new(holochain_dir, network_config()),
+            ))?;
+
             tauri_plugin_holochain::on_ready(app.handle(), setup_and_open);
             Ok(())
         })
