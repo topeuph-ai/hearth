@@ -54,6 +54,20 @@ jobs:
         with:
           workspaces: phone/src-tauri
           key: phone-${{ hashFiles('phone/src-tauri/Cargo.lock') }}
+          # The Rust part takes ~17 minutes and almost never fails; what fails is
+          # the Android step after it. Keep the Rust work either way.
+          cache-on-failure: true
+
+      # Android's build tool downloads its own pieces from Maven Central, which
+      # turns shared GitHub runners away when they ask too often (HTTP 429).
+      # Keeping them between runs means asking less.
+      - name: Cache Android build tool downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('phone/src-tauri/gen/android/**/*.gradle*', 'phone/src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties') }}
 
       - name: Fetch Hearth 0.4.1
         run: nix develop "$RUNTIME_TAURI" --command bash phone/scripts/fetch-hearth.sh
@@ -61,8 +75,18 @@ jobs:
       - name: Build the APK
         working-directory: phone
         run: |
-          nix develop "$RUNTIME_TAURI" --command bash -c \
-            "npm ci && npx tauri android build --ci --debug --target aarch64 --apk"
+          # Tried up to three times, a minute apart: a refusal from Maven
+          # Central ("Too Many Requests") is temporary, and the Rust work from
+          # the first try is reused, so a retry takes minutes, not the full build.
+          nix develop "$RUNTIME_TAURI" --command bash -c '
+            npm ci || exit 1
+            for try in 1 2 3; do
+              npx tauri android build --ci --debug --target aarch64 --apk && exit 0
+              echo "Build attempt $try failed; waiting a minute before trying again."
+              sleep 60
+            done
+            exit 1
+          '
 
       - name: Find the APK
         id: apk
