@@ -41,3 +41,10 @@ codegen-units = 1
 
 # Its own workspace, separate from the zomes' (which build for wasm32).
 [workspace]
+
+# ndk-context 0.1.1 with one assertion removed, so that two parts of the phone
+# toolkit setting up the same Android link does not close the app the moment it
+# opens. See patches/ndk-context/src/lib.rs. Remove once runtime-tauri stops
+# doing it twice.
+[patch.crates-io]
+ndk-context = { path = "patches/ndk-context" }
