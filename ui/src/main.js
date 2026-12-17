@@ -5252,6 +5252,16 @@ async function connectTheCall() {
   });
   c.manager.updateConfig({ iceServers: CALL_ICE_SERVERS });
   c.manager.updateLocalStream(c.stream);
+  // The side that answers would send nothing without this. webrtc-peer 0.5.0
+  // makes the answering side's connection when the other side's offer
+  // arrives, and does not hand it the camera it was already given above, so
+  // the answer says "receive only" (found 17 Dec 2026: the phone's picture
+  // reached the PC, never the PC's the phone, whoever rang). Handing the
+  // camera over the moment the connection is made, before the offer is read,
+  // puts it in the answer.
+  c.manager.on("connection-created", ({ remoteAgent }) => {
+    if (theCall === c) c.manager.getFSM(remoteAgent)?.addLocalStream(c.stream);
+  });
 
   c.manager.on("remote-stream", ({ data }) => {
     if (theCall !== c) return;
