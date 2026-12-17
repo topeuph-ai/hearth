@@ -1,0 +1,123 @@
+//! Hearth on a phone.
+//!
+//! The same Hearth as the desktop app — the same rules, the same screens, the
+//! same circles — with Holochain running inside the app instead of beside it.
+//! Built on Holochain's own runtime for phones (holochain/runtime-tauri).
+//!
+//! Nothing here is Hearth's own logic. It starts Holochain, installs the Hearth
+//! package exactly as the desktop does, and opens the screens. Everything that
+//! has to match the desktop is said plainly below, because getting any of it
+//! wrong does not fail: it puts the phone on a network of its own, where it
+//! works perfectly and can never find anybody.
+
+use std::collections::HashMap;
+
+use holochain::prelude::{AppBundleSource, InstallAppPayload};
+use tauri::{AppHandle, Listener};
+use tauri_plugin_holochain::{
+    vec_to_locked, HolochainExt, HolochainPluginConfig, NetworkConfig, WindowOptions,
+    EVENT_SETUP_FAILED,
+};
+
+/// What the desktop calls Hearth. See `HAPP_APP_ID` in the desktop app.
+const APP_ID: &str = "hearth.rules.3";
+
+/// The network the desktop installs Hearth into: `Hearth-` and the version's
+/// breaking part, which for 0.4.1 is `0.4.x`. See `defaultAppNetworkSeed` and
+/// `breakingVersion` in the desktop app.
+///
+/// Circles carry their own network in every invitation, so strictly this only
+/// decides which lobby the phone stands in. It is matched anyway: a phone that
+/// differs from the desktop in nothing is easier to reason about than one that
+/// differs in something harmless.
+const NETWORK_SEED: &str = "Hearth-0.4.x";
+
+/// The servers the desktop uses to find people and to pass traffic between
+/// them. See `bootstrapUrl` and `relayUrl` in the desktop's kangaroo.config.ts.
+///
+/// **The relay matters most.** Holochain's default relay is a different server,
+/// and a peer advertised on a relay another device does not use is turned away
+/// ("Peer is on unknown relay"). Left at the default, the phone would never
+/// reach anybody on a desktop.
+const BOOTSTRAP_URL: &str = "https://dev-test-bootstrap2.holochain.org/";
+const RELAY_URL: &str = "https://dev-test-bootstrap2.holochain.org/";
+
+/// The Hearth package, byte for byte the one in the 0.4.1 release. Fetched and
+/// checked by `phone/scripts/fetch-hearth.sh`, never built here: a rebuild is a
+/// different package and so a different set of circles.
+const HAPP_BUNDLE_BYTES: &[u8] = include_bytes!("../../hearth/aboutme.happ");
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let paths = tauri_plugin_holochain::app_paths("Hearth", env!("CARGO_PKG_AUTHORS"))
+        .expect("Could not set up the app's data directory");
+
+    tauri::Builder::default()
+        .plugin(
+            tauri_plugin_log::Builder::default()
+                .level(log::LevelFilter::Warn)
+                .level_for("hearth_phone_lib", log::LevelFilter::Info)
+                .build(),
+        )
+        .plugin(tauri_plugin_holochain::init(
+            // No keystore password yet, as on the desktop's first run.
+            vec_to_locked(vec![]),
+            HolochainPluginConfig::new(paths.holochain_dir.clone(), network_config()),
+        ))
+        .setup(|app| {
+            app.handle().listen(EVENT_SETUP_FAILED, |event| {
+                log::error!("Holochain did not start: {}", event.payload());
+            });
+            tauri_plugin_holochain::on_ready(app.handle(), setup_and_open);
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+
+/// Runs once Holochain is up: install Hearth on first launch, then open it.
+async fn setup_and_open(handle: AppHandle) -> anyhow::Result<()> {
+    let plugin = handle.holochain()?;
+
+    plugin
+        .runtime()
+        .install_app_if_missing(
+            InstallAppPayload {
+                source: AppBundleSource::Bytes(HAPP_BUNDLE_BYTES.to_vec().into()),
+                agent_key: None,
+                installed_app_id: Some(APP_ID.into()),
+                network_seed: Some(NETWORK_SEED.into()),
+                roles_settings: Some(HashMap::new()),
+                ignore_genesis_failure: false,
+                restore_from_dht: false,
+            },
+            true,
+        )
+        .await?;
+
+    plugin
+        .main_window_builder(
+            "main",
+            Some(APP_ID.to_string()),
+            WindowOptions {
+                title: Some("Hearth".into()),
+                ..Default::default()
+            },
+        )
+        .await?
+        .build()?;
+
+    log::info!("Hearth is open");
+    Ok(())
+}
+
+/// The desktop's network settings, as far as a phone shares them. See
+/// resources/conductor-config.yaml in the desktop app.
+fn network_config() -> NetworkConfig {
+    let mut config = NetworkConfig::default();
+    config.bootstrap_url = url2::Url2::parse(BOOTSTRAP_URL);
+    config.relay_url = url2::Url2::parse(RELAY_URL);
+    config.request_timeout_s = 60;
+    config.target_arc_factor = 1;
+    config
+}

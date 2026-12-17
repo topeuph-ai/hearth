@@ -1,0 +1,80 @@
+# Hearth on an Android phone.
+#
+# Builds an installable test app (APK) from phone/, using Holochain's own
+# build environment for phones (holochain/runtime-tauri), pinned to the same
+# commit phone/src-tauri/Cargo.toml uses. The Hearth inside it is the 0.4.1
+# release, byte for byte; see phone/scripts/fetch-hearth.sh.
+#
+# The APK appears under "Artifacts" on the run's page.
+
+name: Phone
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [android]
+    paths:
+      - "phone/**"
+      - ".github/workflows/phone.yml"
+
+env:
+  RUNTIME_TAURI: github:holochain/runtime-tauri/c8979651fee4ddc6406708cc28d263cab34c8a6e
+
+jobs:
+  android:
+    name: Android test app
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Holochain, Android's tools and a Rust build for phones do not fit in a
+      # standard runner's free space without this.
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          android: true
+          swap-storage: false
+
+      - name: Install nix
+        uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      # Holochain's public cache, read only: their tools arrive ready-built
+      # instead of being compiled here.
+      - uses: cachix/cachix-action@v17
+        with:
+          name: holochain-ci
+          skipPush: true
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: phone/src-tauri
+          key: phone-${{ hashFiles('phone/src-tauri/Cargo.lock') }}
+
+      - name: Fetch Hearth 0.4.1
+        run: nix develop "$RUNTIME_TAURI" --command bash phone/scripts/fetch-hearth.sh
+
+      - name: Build the APK
+        working-directory: phone
+        run: |
+          nix develop "$RUNTIME_TAURI" --command bash -c \
+            "npm ci && npx tauri android build --ci --debug --target aarch64 --apk"
+
+      - name: Find the APK
+        id: apk
+        run: |
+          apk="$(find phone/src-tauri/gen/android -name '*.apk' | head -n1)"
+          test -n "$apk"
+          ls -lh "$apk"
+          echo "path=$apk" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hearth-android-${{ github.run_number }}
+          path: ${{ steps.apk.outputs.path }}
+          retention-days: 30

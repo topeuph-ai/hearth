@@ -1,0 +1,6 @@
+# Fetched by scripts/fetch-hearth.sh from the release; never committed, so the
+# only copy that counts is the one whose fingerprint the script checks.
+/hearth/
+node_modules/
+/src-tauri/target/
+/src-tauri/gen/schemas/
