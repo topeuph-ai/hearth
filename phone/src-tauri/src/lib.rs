@@ -50,6 +50,7 @@ const HAPP_BUNDLE_BYTES: &[u8] = include_bytes!("../../hearth/aboutme.happ");
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     say_why_on_a_crash();
+    write_to_phone_log("Hearth is starting");
 
     tauri::Builder::default()
         .plugin(
@@ -169,3 +170,17 @@ fn write_to_phone_log(text: &str) {
 fn write_to_phone_log(text: &str) {
     eprintln!("{text}");
 }
+
+/// The crash can come before `run()`: the phone toolkit does its own start-up
+/// first, and a failure there never reaches the hook `run()` sets. This sets
+/// it the moment Android loads Hearth's code, before anything else runs.
+#[cfg(target_os = "android")]
+#[used]
+#[link_section = ".init_array"]
+static SAY_WHY_FROM_THE_START: extern "C" fn() = {
+    extern "C" fn at_load() {
+        say_why_on_a_crash();
+        write_to_phone_log("Hearth's code is loaded");
+    }
+    at_load
+};
