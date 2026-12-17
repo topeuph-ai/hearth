@@ -49,6 +49,8 @@ const HAPP_BUNDLE_BYTES: &[u8] = include_bytes!("../../hearth/aboutme.happ");
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    say_why_on_a_crash();
+
     tauri::Builder::default()
         .plugin(
             tauri_plugin_log::Builder::default()
@@ -125,4 +127,45 @@ fn network_config() -> NetworkConfig {
     config.request_timeout_s = 60;
     config.target_arc_factor = 1;
     config
+}
+
+/// On Android a crash in Rust closes the app without a word: the reason goes to
+/// a place Android throws away. This sends it to the phone's own log instead,
+/// where `adb logcat -s Hearth` shows it.
+fn say_why_on_a_crash() {
+    let before = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let place = info
+            .location()
+            .map(|l| format!(" at {}:{}", l.file(), l.line()))
+            .unwrap_or_default();
+        let why = info
+            .payload()
+            .downcast_ref::<&str>()
+            .map(|s| s.to_string())
+            .or_else(|| info.payload().downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "(no message)".into());
+        write_to_phone_log(&format!("Hearth crashed{place}: {why}"));
+        before(info);
+    }));
+}
+
+#[cfg(target_os = "android")]
+fn write_to_phone_log(text: &str) {
+    use std::ffi::CString;
+    #[link(name = "log")]
+    extern "C" {
+        fn __android_log_write(prio: i32, tag: *const std::os::raw::c_char, text: *const std::os::raw::c_char) -> i32;
+    }
+    const ERROR: i32 = 6;
+    let tag = CString::new("Hearth").unwrap();
+    let text = CString::new(text.replace('\0', " ")).unwrap();
+    unsafe {
+        __android_log_write(ERROR, tag.as_ptr(), text.as_ptr());
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn write_to_phone_log(text: &str) {
+    eprintln!("{text}");
 }
