@@ -45,7 +45,7 @@ Free and open source.*
 > joined a circle held on a Windows PC and held a video call with it, sound and
 > picture both ways.
 >
-> **[⬇️ Download Hearth for Android](https://github.com/topeuph-ai/hearth/releases/download/android-v0.4.2/hearth-0.4.2-android.apk)** · an early test build, not yet on
+> **[⬇️ Download Hearth for Android](https://github.com/topeuph-ai/hearth/releases/download/android-v0.4.4/hearth-0.4.4-android.apk)** · an early test build, not yet on
 > the Play Store; how to install it is [below](#on-an-android-phone). iPhone is
 > next.
 
@@ -128,7 +128,7 @@ scope entirely.
 
 ## Trying it
 
-### ⬇️ [Download the Windows installer](https://github.com/topeuph-ai/hearth/releases/latest) · [📱 Download for Android](https://github.com/topeuph-ai/hearth/releases/download/android-v0.4.2/hearth-0.4.2-android.apk)
+### ⬇️ [Download the Windows installer](https://github.com/topeuph-ai/hearth/releases/latest) · [📱 Download for Android](https://github.com/topeuph-ai/hearth/releases/download/android-v0.4.4/hearth-0.4.4-android.apk)
 
 > **This is an early demo.** It exists to show the idea is possible, not to be
 > relied on. Please do not put real information about a real person into it.
@@ -188,8 +188,9 @@ exactly as it was. The longer explanation is in
 
 ### On an Android phone
 
-**[⬇️ Download Hearth for Android](https://github.com/topeuph-ai/hearth/releases/download/android-v0.4.2/hearth-0.4.2-android.apk)** (about 60MB, Android 8.1 or newer).
-It shares circles with the Windows app, 0.4.1 and 0.4.2 (not the LAN test).
+**[⬇️ Download Hearth for Android](https://github.com/topeuph-ai/hearth/releases/download/android-v0.4.4/hearth-0.4.4-android.apk)** (about 60MB, Android 8.1 or newer).
+It shares circles with the Windows app, 0.4.1 to 0.4.4 (not the LAN test). An
+update installs over an earlier one and keeps your circles.
 
 1. Download the file on the phone and tap it.
 2. Android asks whether your browser or Files app may install apps. Say
@@ -206,7 +207,7 @@ video call with a Windows PC on the same Wi-Fi. Not yet tried: scanning a
 joining code with the camera, Hearth in the background, or other phones. The
 same early-demo warning applies: no real information about a real person.
 Checksums and how it is built are on the
-[release page](https://github.com/topeuph-ai/hearth/releases/tag/android-v0.4.2).
+[release page](https://github.com/topeuph-ai/hearth/releases/tag/android-v0.4.4).
 
 ---
 
@@ -289,6 +290,13 @@ pass asks the reader to say why, every time (from 0.4.0).
 has switched calls on. First tried on 18 December 2026, between a Windows PC
 and an Android phone on the same Wi-Fi: video and sound both ways, from 0.4.2.
 Before 0.4.2 the side that answered the connection sent nothing.
+
+**Joining.** Measured on 18 December 2026, a phone joining a circle held on a
+Windows PC: about 26 seconds from "Ask to join" to reading the record,
+including the holder pressing "Let them in". It was about three minutes the
+same morning. From 0.4.4 the phone connects while the person types, and the
+circle's key is waiting for them when they arrive. See
+[docs/latency.md](docs/latency.md).
 
 There is more detail, including what the reviews found and what they missed,
 in [docs/how-it-works.md](docs/how-it-works.md).
