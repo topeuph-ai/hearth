@@ -73,8 +73,24 @@ jobs:
       - name: Fetch Hearth 0.4.1's rules, and build the screens
         run: nix develop "$RUNTIME_TAURI" --command bash phone/scripts/fetch-hearth.sh
 
+      - name: Put the signing key in place
+        # One fixed key for every build, so a new build installs over the old
+        # one on a phone and keeps what is on it. Without the secret (a fork,
+        # say) the build falls back to a throwaway key.
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/hearth-phone.p12"
+            echo "HEARTH_KEYSTORE=$RUNNER_TEMP/hearth-phone.p12" >> "$GITHUB_ENV"
+          else
+            echo "No signing key secret: this build gets a throwaway key."
+          fi
+
       - name: Build the APK
         working-directory: phone
+        env:
+          HEARTH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           # Tried up to three times, a minute apart: a refusal from Maven
           # Central ("Too Many Requests") is temporary, and the Rust work from

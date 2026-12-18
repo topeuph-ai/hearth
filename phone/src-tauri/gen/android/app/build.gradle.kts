@@ -27,8 +27,25 @@ android {
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
+    // Hearth: one fixed key for every test build, so each installs over the
+    // last and keeps the phone's circles. CI puts it in place from a GitHub
+    // secret (see .github/workflows/phone.yml); without it, Android's usual
+    // throwaway debug key is used.
+    val hearthKeystore = System.getenv("HEARTH_KEYSTORE")
+    signingConfigs {
+        if (hearthKeystore != null) {
+            create("hearth") {
+                storeFile = file(hearthKeystore)
+                storeType = "pkcs12"
+                storePassword = System.getenv("HEARTH_KEYSTORE_PASSWORD")
+                keyAlias = "hearth"
+                keyPassword = System.getenv("HEARTH_KEYSTORE_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         getByName("debug") {
+            if (hearthKeystore != null) signingConfig = signingConfigs.getByName("hearth")
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true
