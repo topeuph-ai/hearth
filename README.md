@@ -37,6 +37,18 @@ Free and open source.*
 > paper passports and other care-record apps. What is not finished is said
 > plainly.
 
+> ### 📱 Hearth now runs on Android phones
+>
+> **The Android app of Hearth, December 2026.** The same Hearth, on a phone: it
+> joins the same circles as the Windows app, and a phone and a computer can talk
+> by video call. First tried on 18 December 2026 on a Google Pixel 8 Pro, which
+> joined a circle held on a Windows PC and held a video call with it, sound and
+> picture both ways.
+>
+> **[⬇️ Download Hearth for Android](https://github.com/topeuph-ai/hearth/releases/download/android-v0.4.2/hearth-0.4.2-android.apk)** · an early test build, not yet on
+> the Play Store; how to install it is [below](#on-an-android-phone). iPhone is
+> next.
+
 ---
 
 ## The problem this is trying to solve
@@ -116,7 +128,7 @@ scope entirely.
 
 ## Trying it
 
-### ⬇️ [Download the Windows installer](https://github.com/topeuph-ai/hearth/releases/latest)
+### ⬇️ [Download the Windows installer](https://github.com/topeuph-ai/hearth/releases/latest) · [📱 Download for Android](https://github.com/topeuph-ai/hearth/releases/download/android-v0.4.2/hearth-0.4.2-android.apk)
 
 > **This is an early demo.** It exists to show the idea is possible, not to be
 > relied on. Please do not put real information about a real person into it.
@@ -124,7 +136,7 @@ scope entirely.
 One file, about 120MB. Everything it needs is inside — no Rust, no Node, no
 separate downloads, no server to run.
 
-**Windows only for now.** For Mac or Linux, see
+**Windows and Android for now.** iPhone is next. For Mac or Linux, see
 [docs/building-it.md](docs/building-it.md), and **do not compile it yourself** —
 that produces a different fingerprint and a private network of one. Build the
 app around the released `hearth.webhapp` instead.
@@ -173,6 +185,28 @@ has already failed, so until you restart it the fix looks like it did nothing.
 Verified here with Norton 360. Everything else on your machine stays protected
 exactly as it was. The longer explanation is in
 [docs/building-it.md](docs/building-it.md).
+
+### On an Android phone
+
+**[⬇️ Download Hearth for Android](https://github.com/topeuph-ai/hearth/releases/download/android-v0.4.2/hearth-0.4.2-android.apk)** (about 96MB, Android 8.1 or newer).
+It shares circles with the Windows app, 0.4.1 and 0.4.2 (not the LAN test).
+
+1. Download the file on the phone and tap it.
+2. Android asks whether your browser or Files app may install apps. Say
+   **allow**; you can switch it off again afterwards.
+3. Google may warn that the app is from an **unrecognised developer**, because
+   it is not on the Play Store yet. Choose **Install anyway**.
+4. Open Hearth and **wait**. The first start can take a minute or more.
+
+To join a circle, knock on its waiting room from the phone and let the phone in
+from the computer that holds the circle.
+
+**Tried so far on one phone**, a Google Pixel 8 Pro: joining a circle, and a
+video call with a Windows PC on the same Wi-Fi. Not yet tried: scanning a
+joining code with the camera, Hearth in the background, or other phones. The
+same early-demo warning applies: no real information about a real person.
+Checksums and how it is built are on the
+[release page](https://github.com/topeuph-ai/hearth/releases/tag/android-v0.4.2).
 
 ---
 
