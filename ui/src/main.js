@@ -1926,8 +1926,111 @@ function withTimeout(promise, seconds, what) {
  */
 const LOOK_AGAIN_EVERY = 20000;
 
+/*
+ * Briefly, much more often, while somebody is waiting on the other end.
+ *
+ * Twenty seconds is right for a circle nobody is joining. It is wrong for the
+ * two minutes when somebody is standing at the door: each side looked every
+ * twenty seconds, so the knock, the answer and the arrival could each sit
+ * unseen for that long, one after another. Set by knocking, by a knock
+ * arriving, by letting somebody in and by arriving; it runs out by itself.
+ */
+const LOOK_QUICKLY_EVERY = 3000;
+const HURRY_FOR = 3 * 60_000;
+let hurryUntil = 0;
+
+function hurry() {
+  hurryUntil = Date.now() + HURRY_FOR;
+}
+
+/*
+ * Wait until this device can see the other one, before saying anything.
+ *
+ * Measured from the holder's log, 17 December 2026: a new cell is a brand new
+ * network with nobody in it, and Hearth wrote into it in the same second it
+ * was made — the knock straight after entering the room, the introduction
+ * straight after joining. Nobody was known yet, so Holochain had nobody to
+ * send it to, and it tries again only every five minutes. The signal that
+ * would have told the holder was lost the same way. What eventually got
+ * through was whatever gossip happened to carry.
+ *
+ * So ask the conductor which devices it has found in this cell's network,
+ * and wait for the one that matters. Usually a few seconds. If it never
+ * appears, carry on anyway: the knock is still written, and gossip still
+ * carries it, exactly as before. This only removes the wait it can.
+ */
+const INTRODUCTION_WAIT = 30_000;
+
+function agentCore(agent) {
+  try {
+    const bytes = typeof agent === "string" ? decodeHashFromBase64(agent) : agent;
+    return Array.from(bytes.slice(3, 35))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  } catch {
+    return null;
+  }
+}
+
+function coreFromAgentInfo(encoded) {
+  try {
+    const outer = typeof encoded === "string" ? JSON.parse(encoded) : encoded;
+    const info = JSON.parse(outer.agentInfo);
+    if (info.isTombstone || !info.url) return null;
+    const b64 = info.agent.replace(/-/g, "+").replace(/_/g, "/");
+    const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+    return Array.from(bin, (c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+  } catch {
+    return null;
+  }
+}
+
+async function canSee(cellId, someone) {
+  const want = agentCore(someone);
+  if (!want) return false;
+  const infos = await client.agentInfo({ dna_hashes: [cellId[0]] });
+  return (infos ?? []).some((info) => coreFromAgentInfo(info) === want);
+}
+
+async function waitToBeIntroduced(cellId, someone) {
+  const until = Date.now() + INTRODUCTION_WAIT;
+  const started = Date.now();
+  while (Date.now() < until) {
+    try {
+      if (await canSee(cellId, someone)) {
+        console.info(`Found the other device after ${Date.now() - started} ms.`);
+        return true;
+      }
+    } catch (error) {
+      // An older conductor, or a hiccup. Not worth holding anybody up for.
+      console.error(error);
+      return false;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  console.info(`Did not find the other device within ${INTRODUCTION_WAIT} ms; carrying on.`);
+  return false;
+}
+
 function watchForArrivals() {
-  setInterval(async () => {
+  let looking = false;
+  const lookAgain = async () => {
+    if (looking) return;
+    looking = true;
+    try {
+      await lookOnce();
+    } finally {
+      looking = false;
+    }
+  };
+  setInterval(lookAgain, LOOK_AGAIN_EVERY);
+  setInterval(() => {
+    if (Date.now() < hurryUntil) lookAgain();
+  }, LOOK_QUICKLY_EVERY);
+}
+
+async function lookOnce() {
+  {
     // Before the hidden check: somebody who moved a circle and then looked at
     // another window still needs the stragglers told.
     carryOnMoving().catch((error) => console.error(error));
@@ -1976,7 +2079,7 @@ function watchForArrivals() {
       // Not being able to reach anybody is not an error worth a screen. It is
       // Tuesday, and somebody's laptop is shut.
     }
-  }, LOOK_AGAIN_EVERY);
+  }
 }
 
 async function start() {
@@ -2073,6 +2176,7 @@ async function start() {
      * listed whatever happens here; this only decides how often to say so.
      */
     if (payload?.kind === "Knocked") {
+      hurry();
       const now = Date.now();
       const from = asText(payload.by);
       if (now - (knockSaid.get(from) ?? 0) > 60_000) {
@@ -2127,6 +2231,7 @@ async function start() {
       return;
     }
     if (payload?.kind === "Admitted") {
+      hurry();
       announce("You have been let in.");
       await lookForMyAdmission();
       return;
@@ -3127,8 +3232,11 @@ $("join-form").addEventListener("submit", async (event) => {
 
       await whileWorking($("join-circle-submit"), "Asking…", async () => {
         myRoomCell = await cellForRoom(room, room.about || "A circle");
+        // Found first, then knock: see waitToBeIntroduced.
+        await waitToBeIntroduced(myRoomCell, room.holder);
         await call("knock", { name, relationship }, myRoomCell);
       });
+      hurry();
 
       showJoining(true);
       announce("Asked. They will see your name when they next open Hearth.");
@@ -3205,6 +3313,8 @@ $("join-form").addEventListener("submit", async (event) => {
     // time, and saying it again with whatever happens to be in the form would
     // overwrite what you said with blanks.
     if (!known) {
+      await waitToBeIntroduced(circle.cellId, bundle.founder);
+      hurry();
       await call(
         "introduce_myself",
         {
@@ -5923,6 +6033,7 @@ async function letThemIn(item, roomCell) {
     { knock: item.knock, invitation: invitationToToken(invitation) },
     roomCell,
   );
+  hurry();
   announce(`${item.name} has been let in. Their app will open the circle.`);
   await loadCircle();
 }
@@ -5962,6 +6073,7 @@ async function deliverAnythingAgreed() {
         },
         roomCell,
       );
+      hurry();
       announce(`${person.name || "They"} have been let in.`);
     } catch (error) {
       // Reported to the console rather than the screen: she will see them
@@ -6084,6 +6196,9 @@ async function collectFrom(roomCell) {
     name: mine?.name?.trim() || $("joiner-name").value.trim(),
     relationship: mine?.relationship?.trim() || $("joiner-relationship").value.trim(),
   };
+  // Found first, then speak: see waitToBeIntroduced.
+  await waitToBeIntroduced(circle.cellId, bundle.founder);
+  hurry();
   if (said.name) {
     await call("introduce_myself", said, circle.cellId);
   }

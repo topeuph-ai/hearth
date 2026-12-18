@@ -187,3 +187,15 @@ Hearth 0.4.2 changes only the screens (calls: the side that answers sends its
 camera and microphone too). The desktop app needs nothing but `version:
 '0.4.2'` in `kangaroo.config.ts` and the new `hearth.webhapp` in `pouch/`. The
 hApp inside is byte for byte 0.4.1's, so the DNA and every circle are unchanged.
+
+
+### 07 — look for newcomers every 30 seconds (from Hearth 0.4.3)
+
+Caps kitsune2's bootstrap poll at 30 seconds (`coreBootstrap.backoffMaxMs`)
+instead of five minutes, so a device that has been in a circle a while notices
+a newcomer sooner. Moss does the same. Apply to the LAN build too; its mDNS
+block keeps the setting, because it spreads whatever `advanced` already holds.
+
+```bash
+git apply -p0 /path/to/hearth/desktop-patches/07-look-for-newcomers-every-30s.patch
+```
