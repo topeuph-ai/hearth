@@ -12,6 +12,12 @@
 #   phone/hearth/aboutme.happ   the rules, installed by src-tauri/src/lib.rs
 #   phone/hearth/ui/            the screens, served by the phone app
 #
+# The screens are built from ui/ in this repository, not taken from the
+# release, so that a fix to the screens reaches the phone before it is
+# published (the call fix of 17 December 2026 is one). Screens are not part of
+# a circle's identity: only the rules are, and they always come from the
+# release. Set SCREENS_FROM_RELEASE=1 to use the released screens instead.
+#
 # Needs `hc` (Holochain's command-line tool), `curl`, `unzip` and `sha256sum`.
 
 set -euo pipefail
@@ -55,6 +61,14 @@ cp "$happ" "$out/aboutme.happ"
 # The screens were zipped on Windows, with backslashes in their paths. unzip
 # turns them into folders and says so; exit code 1 means "warning", not failure.
 unzip -q "$ui_zip" -d "$out/ui" || [ $? -eq 1 ]
+
+if [ "${SCREENS_FROM_RELEASE:-0}" != "1" ]; then
+  echo "Building the screens from ui/..."
+  repo="$(cd "$here/.." && pwd)"
+  (cd "$repo/ui" && npm ci --no-audit --no-fund && npm run build)
+  rm -rf "$out/ui"
+  cp -r "$repo/ui/dist" "$out/ui"
+fi
 
 if [ ! -f "$out/ui/index.html" ] || ! ls "$out/ui/assets/"*.js >/dev/null 2>&1; then
   echo "The screens did not unpack into index.html and assets/." >&2

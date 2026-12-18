@@ -15,6 +15,7 @@ on:
     branches: [android]
     paths:
       - "phone/**"
+      - "ui/**"
       - ".github/workflows/phone.yml"
 
 env:
@@ -69,7 +70,7 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ hashFiles('phone/src-tauri/gen/android/**/*.gradle*', 'phone/src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties') }}
 
-      - name: Fetch Hearth 0.4.1
+      - name: Fetch Hearth 0.4.1's rules, and build the screens
         run: nix develop "$RUNTIME_TAURI" --command bash phone/scripts/fetch-hearth.sh
 
       - name: Build the APK
