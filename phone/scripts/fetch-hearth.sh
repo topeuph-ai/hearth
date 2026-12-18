@@ -58,6 +58,16 @@ rm -rf "$out"
 mkdir -p "$out/ui"
 cp "$happ" "$out/aboutme.happ"
 
+# A newer coordinator than the release, if one has been put here. Packed on
+# the same machine as the desktop installer, never on this runner: the rules'
+# wasm differs by build machine (see FROZEN.sha256), and a phone with rules
+# built here would be in a different network from every desktop. Coordinators
+# do not change which network a circle is; the rules do, and they are the same.
+if [ -f "$here/hearth-rules/aboutme.happ" ]; then
+  echo "Using the rules package in phone/hearth-rules/ (newer coordinator, same rules)."
+  cp "$here/hearth-rules/aboutme.happ" "$out/aboutme.happ"
+fi
+
 # The screens were zipped on Windows, with backslashes in their paths. unzip
 # turns them into folders and says so; exit code 1 means "warning", not failure.
 unzip -q "$ui_zip" -d "$out/ui" || [ $? -eq 1 ]

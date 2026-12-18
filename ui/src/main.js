@@ -6066,6 +6066,7 @@ async function letThemIn(item, roomCell) {
     { invitee: item.who, name: item.name },
     circle.cellId,
   );
+  await sealKeysFor(item);
   await call(
     "admit",
     { knock: item.knock, invitation: invitationToToken(invitation) },
@@ -6074,6 +6075,28 @@ async function letThemIn(item, roomCell) {
   hurry();
   announce(`${item.name} has been let in. Their app will open the circle.`);
   await loadCircle();
+}
+
+/**
+ * Seal the circle's key to somebody being let in, before they get here.
+ *
+ * Their knock says which key they will use (see KnockWords in the zome), so
+ * the key can be waiting when they arrive instead of following a minute
+ * later. A knock from an older app says nothing, and then the old way
+ * applies: the key is sealed once they arrive and publish one. Never stops
+ * the letting in.
+ */
+async function sealKeysFor(knock) {
+  if (!knock?.box_key) return;
+  try {
+    await call(
+      "seal_keys_for",
+      { member: decodeHashFromBase64(knock.who), box_key: knock.box_key },
+      circle.cellId,
+    );
+  } catch (error) {
+    console.error("Could not seal the key ahead of their arrival.", error);
+  }
 }
 
 /**
@@ -6103,6 +6126,7 @@ async function deliverAnythingAgreed() {
     answered.add(asText(theirKnock.knock));
 
     try {
+      await sealKeysFor(theirKnock);
       await call(
         "admit",
         {
@@ -6224,6 +6248,13 @@ async function collectFrom(roomCell) {
 
   circle = { cellId: cell.cell_id };
   holder = bundle.founder;
+  // First thing, before anything here can make a different key: the holder
+  // may already have sealed the circle's key to the one in my knock.
+  if (mine?.box_key) {
+    await call("use_box_key", mine.box_key, circle.cellId).catch((error) =>
+      console.error("Could not use the key from my knock.", error),
+    );
+  }
   setLabelFor(cell.cell_id, label);
   $("circle-heading").textContent = label;
   circles.push({ cellId: circle.cellId, name: label, madeWith: label });

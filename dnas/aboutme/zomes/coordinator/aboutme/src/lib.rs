@@ -2129,7 +2129,7 @@ pub fn enter_waiting_room(input: WaitingRoomInput) -> ExternResult<ClonedCell> {
 /// Sender and recipient may be the same key, which is how somebody seals a
 /// copy to themselves.
 fn seal_for(
-    words: &WhoIsKnocking,
+    words: &KnockWords,
     sender: AgentPubKey,
     recipient: AgentPubKey,
 ) -> ExternResult<XSalsa20Poly1305EncryptedData> {
@@ -2148,13 +2148,36 @@ fn unseal(
     sealed: &XSalsa20Poly1305EncryptedData,
     recipient: AgentPubKey,
     sender: AgentPubKey,
-) -> Option<WhoIsKnocking> {
+) -> Option<KnockWords> {
     let opened = ed_25519_x_salsa20_poly1305_decrypt(recipient, sender, sealed.clone()).ok()?;
     ExternIO::from(opened.as_ref().to_vec()).decode().ok()
 }
 
+/// What is inside a sealed knock, as this app writes it now.
+///
+/// The rules' `WhoIsKnocking` with one thing more: the encryption key the
+/// person will use in the circle, made here so the holder can seal the
+/// circle's key to it the moment she lets them in. Without it the key could
+/// only be sealed after they had arrived and published one, which cost a
+/// minute of "this record cannot be opened" on every join. Measured,
+/// 18 December 2026.
+///
+/// Readable both ways round. A knock from an older app has no key, and
+/// `default` makes that `None`: the old way still works. An older app
+/// reading a newer knock ignores the field it does not know.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct KnockWords {
+    pub name: String,
+    pub relationship: String,
+    #[serde(default)]
+    pub box_key: Option<X25519PubKey>,
+}
+
 #[hdk_extern]
-pub fn knock(words: WhoIsKnocking) -> ExternResult<Record> {
+pub fn knock(mut words: KnockWords) -> ExternResult<Record> {
+    // Always made here, never taken from the caller: the point is a key whose
+    // secret half is in this device's keystore.
+    words.box_key = Some(create_x25519_keypair()?);
     /*
      * Asked for here rather than checked by every peer.
      *
@@ -2290,6 +2313,10 @@ pub struct Knocking {
     pub name: String,
     /// How they say they are connected. A claim.
     pub relationship: String,
+    /// The encryption key they will use in the circle, if their app said.
+    /// See `KnockWords`.
+    #[serde(default)]
+    pub box_key: Option<X25519PubKey>,
     /// True once they have been answered.
     pub answered: bool,
 }
@@ -2373,7 +2400,11 @@ pub fn get_knocks(_: ()) -> ExternResult<Vec<Knocking>> {
             knock: hash,
             who: author.to_string(),
             name: words.as_ref().map(|w| w.name.clone()).unwrap_or_default(),
-            relationship: words.map(|w| w.relationship).unwrap_or_default(),
+            relationship: words
+                .as_ref()
+                .map(|w| w.relationship.clone())
+                .unwrap_or_default(),
+            box_key: words.and_then(|w| w.box_key),
             answered,
         });
     }
@@ -3263,6 +3294,81 @@ fn my_box_key() -> ExternResult<X25519PubKey> {
         (),
     )?;
     Ok(key)
+}
+
+/// Publish the encryption key this device put in its knock, as its key here.
+///
+/// Called on arriving, before anything else in the circle can make a
+/// different one: the holder has already sealed the circle's key to this
+/// one, and a different key would leave this device unable to open it.
+/// Does nothing if this device already has a key here. Falls back to making
+/// one if the key given is not one this device can use, which only a bug or a
+/// meddled-with app would produce.
+#[hdk_extern]
+pub fn use_box_key(key: X25519PubKey) -> ExternResult<X25519PubKey> {
+    if on_my_own_chain(UnitEntryTypes::BoxKey)?.is_empty()
+        && x_25519_x_salsa20_poly1305_encrypt(key, key, vec![0u8].into()).is_ok()
+    {
+        let action_hash = create_entry(EntryTypes::BoxKey(BoxKey { key }))?;
+        let path = box_key_path()?;
+        path.ensure()?;
+        create_link(
+            path.path_entry_hash()?,
+            action_hash,
+            LinkTypes::CircleToBoxKey,
+            (),
+        )?;
+    }
+    my_box_key()
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct SealKeysFor {
+    pub member: AgentPubKey,
+    pub box_key: X25519PubKey,
+}
+
+/// Seal the circle's keys to somebody being let in, before they arrive.
+///
+/// The holder's half of `KnockWords`: the key they will publish is known
+/// from their knock, so there is no need to wait for them to publish it.
+/// Idempotent like `hand_out_keys`, which afterwards finds these already
+/// sealed and leaves them be.
+#[hdk_extern]
+pub fn seal_keys_for(input: SealKeysFor) -> ExternResult<u32> {
+    let me = agent_info()?.agent_initial_pubkey;
+    let Membrane::Founder(holder, _) = membrane()? else {
+        return Ok(0);
+    };
+    if holder != me {
+        return Ok(0);
+    }
+    if newest_epoch()? == 0 || a_removal_since_the_newest_key()? {
+        new_key(())?;
+    }
+    let removed = get_departures(())?
+        .into_iter()
+        .any(|s| s.removed && s.who == input.member.to_string());
+    if removed {
+        return Ok(0);
+    }
+    let already: std::collections::BTreeSet<u32> = epoch_keys()?
+        .into_iter()
+        .filter(|k| k.for_member == input.member)
+        .map(|k| k.epoch)
+        .collect();
+    let mine = my_box_key()?;
+    let mut sealed = 0;
+    for epoch in 1..=newest_epoch()? {
+        if already.contains(&epoch) {
+            continue;
+        }
+        let data =
+            x_salsa20_poly1305_shared_secret_export(mine, input.box_key, key_ref_for(epoch)?)?;
+        write_epoch_key(epoch, input.member.clone(), data)?;
+        sealed += 1;
+    }
+    Ok(sealed)
 }
 
 /// Make sure this device has published an encryption key. Safe to call often.
