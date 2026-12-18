@@ -3231,9 +3231,14 @@ $("join-form").addEventListener("submit", async (event) => {
       const relationship = $("joiner-relationship").value.trim();
 
       await whileWorking($("join-circle-submit"), "Asking…", async () => {
-        myRoomCell = await cellForRoom(room, room.about || "A circle");
+        // Usually already done while they typed: see getReadyToKnock.
+        const ready =
+          gettingReady?.key === `${room.holder}|${room.seed}`
+            ? await gettingReady.cell.catch(() => null)
+            : null;
+        myRoomCell = ready ?? (await cellForRoom(room, room.about || "A circle"));
         // Found first, then knock: see waitToBeIntroduced.
-        await waitToBeIntroduced(myRoomCell, room.holder);
+        if (!ready) await waitToBeIntroduced(myRoomCell, room.holder);
         await call("knock", { name, relationship }, myRoomCell);
       });
       hurry();
@@ -3953,7 +3958,40 @@ $("person-name").addEventListener("input", () => {
  * every keystroke of a long paste, and half an invitation is not an error,
  * just an unfinished one.
  */
+/*
+ * Start connecting the moment an address is in the box.
+ *
+ * Ceri's idea, 18 December 2026. The slow part of joining is the first
+ * exchange between two devices in a waiting room neither has used together
+ * (see waitToBeIntroduced and docs/latency.md). Nothing about that needs
+ * the person's name, so it can happen while they type it. Entering the room
+ * says nothing to anybody: only the knock carries a name, and that still
+ * waits for "Ask to join".
+ */
+let gettingReady = null;
+
+function getReadyToKnock() {
+  const pasted = $("invitation-in").value.trim();
+  if (!looksLikeARoomAddress(pasted)) return;
+  let room;
+  try {
+    room = addressToRoom(pasted);
+  } catch {
+    return; // Half an address, or a typing mistake the submit will point at.
+  }
+  const key = `${room.holder}|${room.seed}`;
+  if (gettingReady?.key === key) return;
+  const cell = cellForRoom(room, room.about || "A circle").then(async (cellId) => {
+    await waitToBeIntroduced(cellId, room.holder);
+    return cellId;
+  });
+  // Failing early is not an error: "Ask to join" simply starts from scratch.
+  cell.catch((error) => console.error("Could not get ready to knock.", error));
+  gettingReady = { key, cell };
+}
+
 $("invitation-in").addEventListener("input", () => {
+  getReadyToKnock();
   let about = "";
   try {
     about = tokenToInvitation($("invitation-in").value)?.about?.trim() ?? "";
