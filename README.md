@@ -252,7 +252,9 @@ Each use of a pass is noted where the whole circle can see it, and an emergency
 pass asks the reader to say why, every time (from 0.4.0).
 
 **Calls.** Two members of a circle can talk by voice or video, once the holder
-has switched calls on. Built, and not yet tried between two machines.
+has switched calls on. First tried on 18 December 2026, between a Windows PC
+and an Android phone on the same Wi-Fi: video and sound both ways, from 0.4.2.
+Before 0.4.2 the side that answered the connection sent nothing.
 
 There is more detail, including what the reviews found and what they missed,
 in [docs/how-it-works.md](docs/how-it-works.md).

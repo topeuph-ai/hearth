@@ -179,3 +179,11 @@ Delete the old `holochain-v0.7.1-…exe` from `resources/bins/` first, or
 (Windows checksum `614c3059…`), which carries the 0.7.2 fixes and the same
 `rustls` 0.23.46, and takes the 0.7.2 lair. Its config keeps
 `holochainVersion: '0.7.1'`, because that names the file in `resources/bins/`.
+
+
+### 0.4.2 — no patch
+
+Hearth 0.4.2 changes only the screens (calls: the side that answers sends its
+camera and microphone too). The desktop app needs nothing but `version:
+'0.4.2'` in `kangaroo.config.ts` and the new `hearth.webhapp` in `pouch/`. The
+hApp inside is byte for byte 0.4.1's, so the DNA and every circle are unchanged.
