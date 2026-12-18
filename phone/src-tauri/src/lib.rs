@@ -42,9 +42,10 @@ const NETWORK_SEED: &str = "Hearth-0.4.x";
 const BOOTSTRAP_URL: &str = "https://dev-test-bootstrap2.holochain.org/";
 const RELAY_URL: &str = "https://dev-test-bootstrap2.holochain.org/";
 
-/// The Hearth package, byte for byte the one in the 0.4.1 release. Fetched and
-/// checked by `phone/scripts/fetch-hearth.sh`, never built here: a rebuild is a
-/// different package and so a different set of circles.
+/// The Hearth package: the released rules, with the coordinator from
+/// `phone/hearth-rules/` when there is one there. See
+/// `phone/scripts/fetch-hearth.sh`. Never built on the build machine: the
+/// rules' wasm differs by machine, and different rules are different circles.
 const HAPP_BUNDLE_BYTES: &[u8] = include_bytes!("../../hearth/aboutme.happ");
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -102,6 +103,27 @@ async fn setup_and_open(handle: AppHandle) -> anyhow::Result<()> {
             true,
         )
         .await?;
+
+    /*
+     * New code under the same rules, on a phone that already has Hearth.
+     *
+     * Installing happens once, so without this an updated app would show new
+     * screens over the old functions behind them: they would fail, or quietly
+     * take the slow way round. This swaps the coordinator into every circle and
+     * waiting room, keeping all their data, the same as the desktop app does on
+     * every launch (desktop patch 03). The rules are never changed this way;
+     * the toolkit refuses a bundle whose rules differ and changes nothing.
+     *
+     * Never stops Hearth opening: an old phone with old code still works.
+     */
+    match plugin
+        .runtime()
+        .update_app_coordinators(APP_ID.into(), HAPP_BUNDLE_BYTES)
+        .await
+    {
+        Ok(outcome) => log::info!("Bringing the code up to date: {outcome:?}"),
+        Err(error) => log::error!("Could not bring the code up to date: {error:?}"),
+    }
 
     plugin
         .main_window_builder(
