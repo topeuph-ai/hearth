@@ -233,3 +233,28 @@ debug level:
 If the gap is between 1 and 3, it is discovery and the bootstrap backoff is the
 lever. If it is between 3 and 5, it is gossip and the answer is elsewhere.
 Until that trace exists, this document is a hypothesis with references.
+
+## What 0.4.4 changes, 18 December 2026
+
+Two more steps, each measured on a Pixel 8 Pro joining a circle held on the
+Windows app:
+
+- **Connecting while the person types.** Once a whole address is scanned or
+  pasted, the phone enters the waiting room and finds the holder's device
+  (32 ms, measured) before "Ask to join" is pressed. Nothing is sent and no
+  name leaves the device until then.
+- **The key is waiting on arrival.** A knock carries the encryption key the
+  newcomer will use in the circle, and "Let them in" seals the circle's keys
+  to it there and then. Before, the key could only follow once they had
+  arrived and published one, which was about a minute of "this record cannot
+  be opened". After: about 4 seconds.
+
+The deeper cause of the first-join delay is in Holochain, not Hearth: a
+device announces an empty storage arc in a space until its first successful
+gossip round, so a holder alone in a new circle or room is a target for
+nothing (kitsune2 `local_agent_join`). Not changeable from an app on 0.7.
+
+Measured end to end, with the holder's app freshly restarted: about 26
+seconds from "Ask to join" to reading the record, including the holder
+noticing the knock and pressing the button. It was about three minutes the
+same morning.
