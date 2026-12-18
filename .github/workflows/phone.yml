@@ -11,6 +11,11 @@ name: Phone
 
 on:
   workflow_dispatch:
+    inputs:
+      debug:
+        description: "A test build whose screens can be inspected from a computer. Never for the download."
+        type: boolean
+        default: false
   push:
     branches: [android]
     paths:
@@ -98,7 +103,7 @@ jobs:
           nix develop "$RUNTIME_TAURI" --command bash -c '
             npm ci || exit 1
             for try in 1 2 3; do
-              npx tauri android build --ci --target aarch64 --apk && exit 0
+              npx tauri android build --ci --target aarch64 --apk ${{ inputs.debug && '--debug' || '' }} && exit 0
               echo "Build attempt $try failed; waiting a minute before trying again."
               sleep 60
             done
@@ -108,7 +113,7 @@ jobs:
       - name: Find the APK
         id: apk
         run: |
-          apk="$(find phone/src-tauri/gen/android -path '*release*' -name '*.apk' | head -n1)"
+          apk="$(find phone/src-tauri/gen/android -path '*${{ inputs.debug && 'debug' || 'release' }}*' -name '*.apk' | head -n1)"
           test -n "$apk"
           ls -lh "$apk"
           echo "path=$apk" >> "$GITHUB_OUTPUT"
@@ -116,6 +121,6 @@ jobs:
       - name: Keep the APK
         uses: actions/upload-artifact@v4
         with:
-          name: hearth-android-${{ github.run_number }}
+          name: hearth-android-${{ github.run_number }}${{ inputs.debug && '-debug-not-for-download' || '' }}
           path: ${{ steps.apk.outputs.path }}
           retention-days: 30
