@@ -2639,6 +2639,89 @@ async fn a_knock_answered_lets_somebody_into_the_circle() {
         .expect("an invitation collected from the door must open the circle");
 }
 
+/// The key is waiting when somebody let in arrives, not a minute behind them.
+///
+/// Their knock carries the encryption key they will use in the circle, so the
+/// holder seals the circle's key to it at "Let them in". Before this, the key
+/// could only follow once they had arrived and published one: measured at a
+/// minute of "this record cannot be opened", 18 December 2026.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_key_is_waiting_for_somebody_let_in() {
+    let conductor = SweetConductor::standard().await;
+    let alice = SweetAgents::one(conductor.keystore()).await;
+    let ronnie = SweetAgents::one(conductor.keystore()).await;
+
+    let dna = circle_dna(&alice).await;
+    let alice_cell = join(&conductor, "alice", &alice, &dna, None).await.unwrap();
+    let room = a_waiting_room(&alice).await;
+    let alice_room = join(&conductor, "alice-room", &alice, &room, None)
+        .await
+        .unwrap();
+    let ronnie_room = join(&conductor, "ronnie-room", &ronnie, &room, None)
+        .await
+        .unwrap();
+
+    // An older app's words, with no key: the zome adds one regardless.
+    let _: Record = conductor
+        .call(&zome(&ronnie_room), "knock", a_knock())
+        .await;
+    let at_the_door: Vec<aboutme::Knocking> =
+        conductor.call(&zome(&alice_room), "get_knocks", ()).await;
+    let asking = at_the_door.first().expect("she sees him at the door");
+    let his_key = asking.box_key.expect("the knock carries the key he will use");
+
+    // He reads the same key back from his own knock.
+    let his_own: Vec<aboutme::Knocking> =
+        conductor.call(&zome(&ronnie_room), "get_knocks", ()).await;
+    assert_eq!(his_own.first().and_then(|k| k.box_key), Some(his_key));
+
+    let bundle: aboutme::InvitationBundle = conductor
+        .call(
+            &zome(&alice_cell),
+            "invite",
+            aboutme::InviteInput {
+                invitee: asking.who.clone(),
+                name: asking.name.clone(),
+            },
+        )
+        .await;
+    let sealed: u32 = conductor
+        .call(
+            &zome(&alice_cell),
+            "seal_keys_for",
+            aboutme::SealKeysFor {
+                member: ronnie.clone(),
+                box_key: his_key,
+            },
+        )
+        .await;
+    assert!(sealed >= 1, "at least the circle's first key is sealed to him");
+
+    let ronnie_cell = join(&conductor, "ronnie", &ronnie, &dna, Some(&bundle.invitation))
+        .await
+        .expect("the invitation opens the circle");
+
+    let published: X25519PubKey = conductor
+        .call(&zome(&ronnie_cell), "use_box_key", his_key)
+        .await;
+    assert_eq!(published, his_key, "he publishes the key from his knock");
+
+    let usable: u32 = conductor
+        .call(&zome(&ronnie_cell), "take_up_keys", ())
+        .await;
+    assert!(
+        usable >= 1,
+        "the key is there for him the moment he arrives, without the holder \
+         having to see anything he published"
+    );
+
+    // And her ordinary pass afterwards seals nothing twice.
+    let again: u32 = conductor
+        .call(&zome(&alice_cell), "hand_out_keys", ())
+        .await;
+    assert_eq!(again, 0);
+}
+
 // ---------------------------------------------------------------------------
 // Both sides must build the same circle
 // ---------------------------------------------------------------------------
