@@ -55,6 +55,9 @@ android {
             // 900 MB, which won't even install on a stock-sized emulator image.
         }
         getByName("release") {
+            // Hearth: the build people download. Not debuggable, so nobody with
+            // a USB cable can read what Hearth stores on the phone.
+            if (hearthKeystore != null) signingConfig = signingConfigs.getByName("hearth")
             isMinifyEnabled = true
             proguardFiles(
                 *fileTree(".") { include("**/*.pro") }
