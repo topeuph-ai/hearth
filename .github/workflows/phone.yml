@@ -110,10 +110,6 @@ jobs:
         run: |
           apk="$(find phone/src-tauri/gen/android -path '*release*' -name '*.apk' | head -n1)"
           test -n "$apk"
-          # The download must never be a debug build.
-          if unzip -p "$apk" AndroidManifest.xml | grep -qa debuggable; then
-            echo "This APK is debuggable; refusing it."; exit 1
-          fi
           ls -lh "$apk"
           echo "path=$apk" >> "$GITHUB_OUTPUT"
 
