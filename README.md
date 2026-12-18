@@ -188,7 +188,7 @@ exactly as it was. The longer explanation is in
 
 ### On an Android phone
 
-**[⬇️ Download Hearth for Android](https://github.com/topeuph-ai/hearth/releases/download/android-v0.4.2/hearth-0.4.2-android.apk)** (about 96MB, Android 8.1 or newer).
+**[⬇️ Download Hearth for Android](https://github.com/topeuph-ai/hearth/releases/download/android-v0.4.2/hearth-0.4.2-android.apk)** (about 60MB, Android 8.1 or newer).
 It shares circles with the Windows app, 0.4.1 and 0.4.2 (not the LAN test).
 
 1. Download the file on the phone and tap it.
