@@ -1,0 +1,21 @@
+--- src/main/holochainManager.ts
++++ src/main/holochainManager.ts
+@@ -95,6 +95,18 @@
+       : KANGAROO_CONFIG.bootstrapUrl;
+     conductorConfig.network.relay_url = relayUrl ? relayUrl : KANGAROO_CONFIG.relayUrl;
+ 
++    // Hearth: look for newcomers at least every 30 seconds. Kitsune2 doubles
++    // the wait between asks of the bootstrap server up to five minutes, so a
++    // device that has been in a circle a while noticed a new arrival's details
++    // late. Moss caps it the same way (30 s). See docs/latency.md.
++    conductorConfig.network.advanced = {
++      ...(conductorConfig.network.advanced ?? {}),
++      coreBootstrap: {
++        ...(conductorConfig.network.advanced?.coreBootstrap ?? {}),
++        backoffMaxMs: 30000,
++      },
++    };
++
+     console.log('Writing conductor-config.yaml...');
+ 
+     fs.writeFileSync(configPath, yaml.dump(conductorConfig));

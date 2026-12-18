@@ -127,6 +127,11 @@ fn network_config() -> NetworkConfig {
     config.relay_url = url2::Url2::parse(RELAY_URL);
     config.request_timeout_s = 60;
     config.target_arc_factor = 1;
+    // Look for newcomers at least every 30 seconds rather than backing off to
+    // five minutes, the same as the desktop app (desktop patch 07) and Moss.
+    config.advanced = Some(serde_json::json!({
+        "coreBootstrap": { "backoffMaxMs": 30000 }
+    }));
     config
 }
 

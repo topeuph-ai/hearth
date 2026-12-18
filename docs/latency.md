@@ -96,6 +96,38 @@ hypothesis.
 > The rest of this page stands: it is about a different part of the same
 > journey, and that part behaved well in the same test.
 
+> ## What 0.4.3 changes, 18 December 2026
+>
+> Read in the source at `holochain-0.7.2` (kitsune2 0.5.4) and in the
+> holder's own log from 17 December, when an Android phone joined a circle
+> held on a Windows PC.
+>
+> - **Hearth wrote before it had found anybody.** A knock was written in the
+>   same second its waiting room was entered, and an introduction in the same
+>   second as joining. A new cell is a network with nobody known in it yet,
+>   so the publish found no peers (`NoPeersForLocation` in the log) and is
+>   only tried again about every five minutes; the signal that should have
+>   told the holder was dropped the same way. **0.4.3 waits until the
+>   conductor can see the other device** (`AppWebsocket.agentInfo` for that
+>   cell's DNA, up to 30 seconds) before knocking or introducing itself.
+> - **Publishing goes only to peers whose announced storage arc covers the
+>   data** (`get_peers_for_location`, `holochain_p2p/src/spawn/actor.rs`). A
+>   newcomer announces an empty arc until it has caught up, so nothing is
+>   pushed *to* it; it has to ask. Hearth's reads already ask the network.
+> - **The bootstrap poll backs off to five minutes regardless of results**
+>   (`poll_task`, `kitsune2_core/src/factories/core_bootstrap.rs`). 0.4.3 sets
+>   `coreBootstrap.backoffMaxMs: 30000` on the desktop app and the phone, as
+>   Moss does.
+> - **Both screens looked every twenty seconds.** 0.4.3 looks every three
+>   seconds for three minutes after a knock, an answer or an arrival.
+>
+> Not available on Holochain 0.7: letting an app hand over the other device's
+> details directly (`AppRequest::AddAgentInfo`, holochain#5955, on the 0.8
+> line), which would let the address itself carry them; and kitsune2#642, a
+> fix for a restarted device's old address being kept (0.6.0-dev only).
+> The bootstrap server itself answered in about 0.15 s, so it is not the
+> bottleneck.
+
 Prompted by an observation from walking the app: after Dave pastes his
 invitation, it takes roughly a minute and a half before Pam's machine knows
 anything about him. The fair objection alongside it: Volla phones were making

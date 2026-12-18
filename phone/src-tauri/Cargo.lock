@@ -3034,6 +3034,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "hearth-phone"
+version = "0.4.1"
+dependencies = [
+ "anyhow",
+ "holochain",
+ "log",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-holochain",
+ "tauri-plugin-log",
+ "url2",
+]
+
+[[package]]
 name = "heck"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3188,6 +3203,7 @@ dependencies = [
 [[package]]
 name = "holochain-conductor-runtime"
 version = "0.2.0"
+source = "git+https://github.com/holochain/runtime-tauri?rev=c8979651fee4ddc6406708cc28d263cab34c8a6e#c8979651fee4ddc6406708cc28d263cab34c8a6e"
 dependencies = [
  "base64 0.23.1",
  "holochain",
@@ -3201,25 +3217,11 @@ dependencies = [
  "serde",
  "serde_json",
  "sodoken",
- "tempfile",
- "test-happ",
  "thiserror 2.0.21",
  "tokio",
  "url2",
  "uuid",
  "zeroize",
-]
-
-[[package]]
-name = "holochain-runtime-example"
-version = "0.2.0"
-dependencies = [
- "holochain",
- "log",
- "tauri",
- "tauri-build",
- "tauri-plugin-holochain",
- "tauri-plugin-log",
 ]
 
 [[package]]
@@ -5515,8 +5517,6 @@ dependencies = [
 [[package]]
 name = "ndk-context"
 version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "27b02d87554356db9e9a873add8782d4ea6e3e58ea071a9adb9a2e8ddb884a8b"
 
 [[package]]
 name = "ndk-sys"
@@ -9049,12 +9049,12 @@ dependencies = [
 [[package]]
 name = "tauri-plugin-holochain"
 version = "0.2.0"
+source = "git+https://github.com/holochain/runtime-tauri?rev=c8979651fee4ddc6406708cc28d263cab34c8a6e#c8979651fee4ddc6406708cc28d263cab34c8a6e"
 dependencies = [
  "app_dirs2",
  "base64 0.23.1",
  "holochain",
  "holochain-conductor-runtime",
- "holochain_types",
  "jni 0.22.4",
  "lair_keystore_api",
  "log",
@@ -9064,14 +9064,9 @@ dependencies = [
  "sodoken",
  "tauri",
  "tauri-plugin",
- "tauri-plugin-holochain",
- "tempfile",
- "test-happ",
  "thiserror 2.0.21",
  "tokio",
- "toml 1.2.3+spec-1.1.0",
  "url2",
- "uuid",
  "webkit2gtk",
 ]
 
@@ -9232,13 +9227,6 @@ name = "termtree"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f50febec83f5ee1df3015341d8bd429f2d1cc62bcba7ea2076759d315084683"
-
-[[package]]
-name = "test-happ"
-version = "0.0.0"
-dependencies = [
- "holochain_types",
-]
 
 [[package]]
 name = "thiserror"
