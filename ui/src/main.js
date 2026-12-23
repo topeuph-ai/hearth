@@ -1939,10 +1939,18 @@ const LOOK_AGAIN_EVERY = 20000;
  */
 const LOOK_QUICKLY_EVERY = 3000;
 const HURRY_FOR = 3 * 60_000;
+/*
+ * And for half a minute after coming back to Hearth. A phone that has been
+ * asleep has let go of its connections, and took about seven seconds to get
+ * them back when this was timed (23 December 2026), so the look made on
+ * return can be too early to find anything new.
+ */
+const HURRY_ON_RETURN_FOR = 30_000;
 let hurryUntil = 0;
 
-function hurry() {
-  hurryUntil = Date.now() + HURRY_FOR;
+// Never shortens a hurry already under way.
+function hurry(howLong = HURRY_FOR) {
+  hurryUntil = Math.max(hurryUntil, Date.now() + howLong);
 }
 
 /*
@@ -2110,10 +2118,12 @@ function watchForArrivals() {
    * But it used to mean picking the phone up and reading the old words for up
    * to twenty seconds, with nothing to say they were old. A look already
    * under way may have begun before the phone was put down, so it is followed
-   * by a fresh one rather than relied on.
+   * by a fresh one rather than relied on. And a phone may not be connected
+   * again yet, so it keeps looking quickly for a little while.
    */
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;
+    hurry(HURRY_ON_RETURN_FOR);
     onceMore = looking;
     lookAgain().catch((error) => console.error(error));
   });

@@ -271,10 +271,20 @@ for just as long.
   minute, whether that version can be read yet. Only the holder can send it,
   and nobody removed is told. It is sent after the save, so saving never waits
   for it.
-- **Coming back looks at once,** instead of at the next 20-second look.
+- **Coming back looks at once,** instead of at the next 20-second look, and
+  then every three seconds for half a minute.
 
 Measured with two copies on one computer: six edits reached the reader's
 screen between 0.2 and 1.4 seconds after Save was pressed, and coming back
-after an edit made while hidden showed it in 0.2 seconds. Between two devices
-on real networks it will be slower, and has not been measured yet. The
+after an edit made while hidden showed it in 0.2 seconds. The
 20-second look is unchanged and still catches anything this misses.
+
+Between a Windows PC and an Android phone, timed by hand the same day, one
+try each: an edit on the PC showed on the phone in about 1 second. After the
+phone had been locked for half a minute it took about 10 seconds from
+unlocking, of which about 7 were the phone's connection coming back (first
+traffic from the PC in the phone's log). That is why it now keeps looking
+quickly for a while: the single look on return came too early, and the next
+could have been 20 seconds away. The first copy of the record reaching a newly
+joined phone took 47 seconds that evening, against about 4 on 18 December;
+both devices' first gossip rounds timed out, which is the likely reason.
