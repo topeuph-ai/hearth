@@ -258,3 +258,23 @@ Measured end to end, with the holder's app freshly restarted: about 26
 seconds from "Ask to join" to reading the record, including the holder
 noticing the knock and pressing the button. It was about three minutes the
 same morning.
+
+## An edit reaching everybody else, 23 December 2026
+
+Until now nothing said when the record had been edited. A reader's app looked
+every 20 seconds, so a change could sit unseen for that long after it had
+already arrived, and coming back to Hearth on a phone could show the old words
+for just as long.
+
+- **Saving now tells the circle.** Each member's app is told which version to
+  look for, and none of its words. It asks every two seconds, for up to a
+  minute, whether that version can be read yet. Only the holder can send it,
+  and nobody removed is told. It is sent after the save, so saving never waits
+  for it.
+- **Coming back looks at once,** instead of at the next 20-second look.
+
+Measured with two copies on one computer: six edits reached the reader's
+screen between 0.2 and 1.4 seconds after Save was pressed, and coming back
+after an edit made while hidden showed it in 0.2 seconds. Between two devices
+on real networks it will be slower, and has not been measured yet. The
+20-second look is unchanged and still catches anything this misses.
