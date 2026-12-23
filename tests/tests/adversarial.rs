@@ -1710,6 +1710,112 @@ async fn a_signal_from_the_person_it_names_is_delivered() {
 }
 
 // ---------------------------------------------------------------------------
+// Telling the circle the record has changed
+// ---------------------------------------------------------------------------
+
+/// Saving is followed by telling everybody which version to look for, so a
+/// reader is not left looking at the old words until their app next checks.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_member_is_told_when_the_record_changes() {
+    let (conductor, alice_cell, bob_cell) = a_circle_with_a_member().await;
+    let _: Record = conductor
+        .call(
+            &zome(&bob_cell),
+            "introduce_myself",
+            aboutme_integrity::Member {
+                name: "Bob".to_string(),
+                relationship: "her nephew".to_string(),
+            },
+        )
+        .await;
+    let record: Record = conductor
+        .call(
+            &zome(&alice_cell),
+            "create_about_me",
+            an_about_me("Alice Bell"),
+        )
+        .await;
+
+    let mut bob_hears = conductor.subscribe_to_app_signals("bob".to_string());
+
+    // Bob's introduction can take a moment to be readable on Alice's side,
+    // and until it is there is nobody to tell. Asked again, as the lists are.
+    let mut told = 0;
+    for _ in 0..60 {
+        told = tell_it_changed(&conductor, &alice_cell, record.action_address()).await;
+        if told > 0 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    }
+    assert_eq!(told, 1, "Bob is the only other person here");
+
+    let signal = tokio::time::timeout(std::time::Duration::from_secs(60), bob_hears.recv())
+        .await
+        .expect("a member should be told within a reasonable time")
+        .expect("the signal channel should stay open");
+    let Signal::App { signal, .. } = signal else {
+        panic!("expected an app signal, got {signal:?}");
+    };
+    let decoded: aboutme::Signal = signal
+        .into_inner()
+        .decode()
+        .expect("the signal should be one of ours");
+    let aboutme::Signal::RecordChanged { by, version } = decoded else {
+        panic!("expected a RecordChanged signal, got {decoded:?}");
+    };
+    assert_eq!(by, *alice_cell.agent_pubkey());
+    assert_eq!(&version, record.action_address(), "it names the version");
+
+    // And once removed, Bob is told nothing further.
+    let _: Record = conductor
+        .call(
+            &zome(&alice_cell),
+            "decide_departure",
+            aboutme::DepartureInput {
+                who: bob_cell.agent_pubkey().to_string(),
+                removed: true,
+            },
+        )
+        .await;
+    let told = tell_it_changed(&conductor, &alice_cell, record.action_address()).await;
+    assert_eq!(told, 0, "somebody removed is not told about changes");
+}
+
+/// Tell the circle, and how many people that was.
+async fn tell_it_changed(conductor: &SweetConductor, cell: &CellId, version: &ActionHash) -> u32 {
+    conductor
+        .call(&zome(cell), "tell_circle_record_changed", version.clone())
+        .await
+}
+
+/// Only the holder writes the record, so only the holder can say it changed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_member_cannot_say_the_record_changed() {
+    let (conductor, _alice_cell, bob_cell) = a_circle_with_a_member().await;
+
+    let refused: Result<u32, _> = conductor
+        .call_fallible(&zome(&bob_cell), "tell_circle_record_changed", fake_hash())
+        .await;
+    assert!(refused.is_err(), "a member cannot tell the circle it changed");
+
+    // Nor by sending the message directly, under their own name.
+    let mut bob_hears = conductor.subscribe_to_app_signals("bob".to_string());
+    let _: () = conductor
+        .call(
+            &zome(&bob_cell),
+            "recv_remote_signal",
+            aboutme::Signal::RecordChanged {
+                by: bob_cell.agent_pubkey().clone(),
+                version: fake_hash(),
+            },
+        )
+        .await;
+    let heard = tokio::time::timeout(std::time::Duration::from_secs(5), bob_hears.recv()).await;
+    assert!(heard.is_err(), "only the holder's word on this reaches a screen");
+}
+
+// ---------------------------------------------------------------------------
 // Everybody must agree which one is the current one
 // ---------------------------------------------------------------------------
 //

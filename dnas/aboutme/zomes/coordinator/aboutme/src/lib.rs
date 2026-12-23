@@ -1205,6 +1205,15 @@ pub enum Signal {
     /// address, as the WebRTC library writes it. Opaque here; the call itself
     /// never passes through Holochain, only this introduction does.
     CallSignal { by: AgentPubKey, message: String },
+    /// The holder has changed the record. Accepted only from the holder.
+    ///
+    /// Says which version to look for and nothing about what it says. The
+    /// words arrive the way they always do, locked, and this only tells a
+    /// screen when to look for them.
+    RecordChanged {
+        by: AgentPubKey,
+        version: ActionHash,
+    },
 }
 
 /// Allow other members of this circle to deliver signals to us.
@@ -1263,7 +1272,8 @@ pub fn recv_remote_signal(signal: Signal) -> ExternResult<()> {
         | Signal::Answered { by, .. }
         | Signal::Moved { by, .. }
         | Signal::CallsAllowed { by, .. }
-        | Signal::CallSignal { by, .. } => by,
+        | Signal::CallSignal { by, .. }
+        | Signal::RecordChanged { by, .. } => by,
         // Only ever raised by this device to its own screen. Arriving from
         // another machine it can only be a forgery, and is dropped.
         Signal::PassUsed { .. } => return Ok(()),
@@ -1273,8 +1283,9 @@ pub fn recv_remote_signal(signal: Signal) -> ExternResult<()> {
         return Ok(());
     }
 
-    // Only the holder decides whether this circle has calls.
-    if let Signal::CallsAllowed { .. } = &signal {
+    // Only the holder decides whether this circle has calls, and only the
+    // holder writes the record.
+    if let Signal::CallsAllowed { .. } | Signal::RecordChanged { .. } = &signal {
         if !matches!(membrane()?, Membrane::Founder(holder, _) if holder == caller) {
             return Ok(());
         }
@@ -1451,6 +1462,16 @@ pub fn tell_circle_about_calls(on: bool) -> ExternResult<u32> {
             "Only the person whose circle this is decides about calls"
         ));
     }
+    let everyone = everybody_else_here(&me)?;
+    let count = everyone.len() as u32;
+    if count > 0 {
+        send_remote_signal(Signal::CallsAllowed { by: me, on }, everyone)?;
+    }
+    Ok(count)
+}
+
+/// Everybody in the circle but this person, leaving out anybody removed.
+fn everybody_else_here(me: &AgentPubKey) -> ExternResult<Vec<AgentPubKey>> {
     let removed: BTreeSet<String> = get_departures(())?
         .into_iter()
         .filter(|s| s.removed)
@@ -1459,14 +1480,30 @@ pub fn tell_circle_about_calls(on: bool) -> ExternResult<u32> {
     let everyone: BTreeSet<AgentPubKey> = get_members(())?
         .iter()
         .map(|r| r.action().author().clone())
-        .filter(|a| a != &me && !removed.contains(&a.to_string()))
+        .filter(|a| a != me && !removed.contains(&a.to_string()))
         .collect();
+    Ok(everyone.into_iter().collect())
+}
+
+/// Tell everybody in the circle that the record has a new version. The holder
+/// only, and nobody removed is told anything.
+///
+/// Called by the app after a save and not from inside it: working out who is
+/// here can mean asking the network, and saving must never wait for that or
+/// fail because of it. Somebody this does not reach sees the change the next
+/// time their app looks, as before.
+#[hdk_extern]
+pub fn tell_circle_record_changed(version: ActionHash) -> ExternResult<u32> {
+    let me = agent_info()?.agent_initial_pubkey;
+    if !i_am_the_holder()? {
+        return Err(wasm_error!(
+            "Only the person whose circle this is changes the record"
+        ));
+    }
+    let everyone = everybody_else_here(&me)?;
     let count = everyone.len() as u32;
     if count > 0 {
-        send_remote_signal(
-            Signal::CallsAllowed { by: me, on },
-            everyone.into_iter().collect(),
-        )?;
+        send_remote_signal(Signal::RecordChanged { by: me, version }, everyone)?;
     }
     Ok(count)
 }

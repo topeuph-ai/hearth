@@ -1775,9 +1775,10 @@ $("record-form").addEventListener("submit", async (event) => {
       codes: wordsOf(record?.current)?.codes ?? [],
     };
 
+    let saved;
     if (record) {
       const head = record.current.record.signed_action.hashed.hash;
-      await call(
+      saved = await call(
         "update_about_me",
         {
           original_action_hash: record.original,
@@ -1787,8 +1788,9 @@ $("record-form").addEventListener("submit", async (event) => {
         circle.cellId,
       );
     } else {
-      await call("create_about_me", aboutMe, circle.cellId);
+      saved = await call("create_about_me", aboutMe, circle.cellId);
     }
+    tellThemItChanged(saved, circle.cellId);
 
     // Written for the first time, so the next thing is to read it over —
     // and the rest of the circle waits until that has happened.
@@ -2012,17 +2014,109 @@ async function waitToBeIntroduced(cellId, someone) {
   return false;
 }
 
+/*
+ * Somebody changed the record, and everybody reading it should see that soon.
+ *
+ * The holder's app says so after a save, naming the new version and none of
+ * its words. Not waited for and never a problem to report: the save is done
+ * either way, and anybody this misses sees the change at the next ordinary
+ * look. A circle from before this existed has no such function, and that is
+ * the same as not reaching anybody.
+ */
+function tellThemItChanged(saved, cellId) {
+  const version = saved?.signed_action?.hashed?.hash;
+  if (!version) return;
+  call("tell_circle_record_changed", version, cellId).catch((error) =>
+    console.info("Could not tell the circle the record changed.", error),
+  );
+}
+
+/*
+ * And the other end of it.
+ *
+ * The message usually gets here before the words do, so looking once would
+ * mostly be looking too early. This asks one small question every couple of
+ * seconds, whether that version can be read here yet, and reads the whole
+ * circle again only when the answer is yes. It gives up after a minute, and
+ * the twenty-second look carries on regardless.
+ *
+ * One watch at a time, for the newest version named: ten quick saves are one
+ * watch, not ten.
+ */
+const LOOK_FOR_THE_CHANGE_EVERY = 2000;
+const LOOK_FOR_THE_CHANGE_FOR = 60_000;
+let changeWanted = null;
+let watchingForTheChange = false;
+
+async function theChangeIsHere({ version, cellId }) {
+  const [original] = await call("get_circle_about_me", null, cellId);
+  if (!original) return false;
+  const current = await call("get_current_about_me", original, cellId);
+  return asText(current?.record?.signed_action?.hashed?.hash) === version;
+}
+
+async function watchForTheChange(cellId, version) {
+  changeWanted = {
+    cellId,
+    version: asText(version),
+    until: Date.now() + LOOK_FOR_THE_CHANGE_FOR,
+  };
+  if (watchingForTheChange) return;
+  watchingForTheChange = true;
+  try {
+    while (changeWanted && Date.now() < changeWanted.until) {
+      const wanted = changeWanted;
+      // Gone to a different circle, or to none. Opening one reads it afresh.
+      if (!circle || asText(circle.cellId?.[0]) !== asText(wanted.cellId[0])) break;
+      // Out of sight, nobody is waiting for it. Coming back looks at once.
+      if (!document.hidden) {
+        const here = await theChangeIsHere(wanted).catch(() => false);
+        // A newer one was named while asking about this one.
+        if (changeWanted !== wanted) continue;
+        if (here) {
+          await loadCircle();
+          if (changeWanted !== wanted) continue;
+          break;
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, LOOK_FOR_THE_CHANGE_EVERY));
+    }
+  } finally {
+    changeWanted = null;
+    watchingForTheChange = false;
+  }
+}
+
 function watchForArrivals() {
   let looking = false;
+  let onceMore = false;
   const lookAgain = async () => {
     if (looking) return;
     looking = true;
     try {
-      await lookOnce();
+      do {
+        onceMore = false;
+        await lookOnce();
+      } while (onceMore);
     } finally {
       looking = false;
     }
   };
+
+  /*
+   * Coming back to Hearth looks straight away.
+   *
+   * Nothing is read while it is out of sight, which is right for a battery.
+   * But it used to mean picking the phone up and reading the old words for up
+   * to twenty seconds, with nothing to say they were old. A look already
+   * under way may have begun before the phone was put down, so it is followed
+   * by a fresh one rather than relied on.
+   */
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    onceMore = looking;
+    lookAgain().catch((error) => console.error(error));
+  });
   setInterval(lookAgain, LOOK_AGAIN_EVERY);
   setInterval(() => {
     if (Date.now() < hurryUntil) lookAgain();
@@ -2067,8 +2161,9 @@ async function lookOnce() {
        *
        * This used to look at the members and the suggestions and nothing
        * else, so a reader watching somebody's record never saw it change.
-       * Editing the record sends no signal — the only thing that would have
-       * told them was this, and it was not looking.
+       * Editing the record sent no signal then — the only thing that would
+       * have told them was this, and it was not looking. It sends one now, and
+       * this is still what catches the change when that goes missing.
        *
        * It goes through `loadCircle`, so it costs nothing when something else
        * is already reading, and it will not land underneath somebody who is
@@ -2272,6 +2367,14 @@ async function start() {
     if (payload?.kind === "Acknowledged") {
       announce(`Someone read this. They said they are: ${payload.role}`);
       if (circle) await loadCircle();
+    }
+    // Nothing is announced: the words changing is the news, and this may
+    // arrive some seconds before they do. Not awaited, because it can wait.
+    if (payload?.kind === "RecordChanged") {
+      watchForTheChange(circle.cellId, payload.version).catch((error) =>
+        console.error("Could not look for a change to the record.", error),
+      );
+      return;
     }
     if (payload?.kind === "Suggested") {
       announce("Someone has suggested something for the record.");
@@ -2603,7 +2706,7 @@ async function decide(item, entry, accepted) {
     const current = wordsOf(record.current);
     const existing = current[key]?.trim();
 
-    await call(
+    const saved = await call(
       "update_about_me",
       {
         original_action_hash: record.original,
@@ -2615,6 +2718,7 @@ async function decide(item, entry, accepted) {
       },
       circle.cellId,
     );
+    tellThemItChanged(saved, circle.cellId);
   }
 
   await call("decide_on_suggestion", { suggestion: hash, accepted }, circle.cellId);
